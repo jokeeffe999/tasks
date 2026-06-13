@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joe - Task Manager</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #ffffff; color: #111; min-height: 100vh; }
+  input, textarea, select, button { font-family: inherit; font-size: 14px; }
+  input, textarea, select { border: 0.5px solid #d0d0d0; border-radius: 6px; padding: 6px 10px; background: #f7f7f7; color: #111; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: #999; background: #fff; }
+  button { cursor: pointer; border-radius: 6px; border: 0.5px solid #d0d0d0; background: #f7f7f7; color: #111; padding: 5px 12px; }
+  button:hover { background: #efefef; }
+  #root { max-width: 860px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const { useState, useEffect, useRef, createElement: h } = React;
+const DOTS = { High: "#E24B4A", Medium: "#EF9F27", Low: "#639922" };
+const SRCC = { Manual: "#7F77DD", Email: "#378ADD", Granola: "#1D9E75" };
+const PRIORITIES = ["High", "Medium", "Low"];
+const STATUSES = ["All", "Active", "Completed"];
+const ACCOUNTS = ["Exchange", "Setupinireland", "ScienceWorks", "PixQuanta", "Voiceclub", "Phosio", "Pulposemi", "InfiniLED", "Setup via Gmail"];
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const LAST_SCANNED = "5 Jun 2026 - 10:00";
+const ls = {
+  get: k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+};
+const RAW = [
+  {t:"Create drawing of shelf unit",n:"Task added via Siri shortcut 19 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-19"},
+  {t:"Apex VC - follow up with Tim Hos re PulpoSemi introduction",n:"Tim Hos at Apex VC replied 18 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-18"},
+  {t:"Tyndall PulpoSemi licence requests - respond to Seamus",n:"Seamus replied 17 May re Tyndall-PulpoSemi Licence Requests.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-17"},
+  {t:"PulpoSemi GF Samsung overview - respond to Seamus",n:"Seamus replied 17 May re GF and Samsung Partnerships Overview.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-17"},
+  {t:"PulpoSemi Arctern Deepsense NDAs - follow up with Jasopin Lee",n:"Jasopin Lee replied 16 May re NDA tech diligence responses.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-16"},
+  {t:"ESOP - confirm all actions complete",n:"Multiple ESOP emails early April. Confirm everything is signed and filed.",p:"Medium",d:"",s:"Email",a:"Exchange",c:"2026-04-03"},
+  {t:"PulpoSemi Cambium intro - follow up with Seamus",n:"Seamus replied 14 May re Cambium and PulpoSemi intro.",p:"Medium",d:"",s:"Email",a:"Exchange",c:"2026-05-14"},
+  {t:"Siri - Get onto Jose Maria about insurance claim",n:"Added via Siri shortcut 18 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Pay cleaner bill in Spain",n:"Added via Siri shortcut 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Arrange for plumber",n:"Added via Siri shortcut 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Ring Rockworld",n:"Added via Siri shortcut 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Wash both cars",n:"Added via Siri shortcut 18 May.",p:"Low",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Order EarPods",n:"Added via Siri shortcut 18 May.",p:"Low",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Book Adrian for pump repair",n:"Added via Siri shortcut 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Siri - Book NCT for Audi",n:"Added via Siri shortcut 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Cardiff Uni quotation for 2 systems - review and respond",n:"Tao Wang forwarded quotation for 2 systems with loadlock 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Dowling Security Systems 2nd payment - confirm paid",n:"2nd payment request received 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"EU Parking Permit application - follow up with Nora Geary",n:"Nora Geary forwarded EU Parking Permit application from DDAI on 18 May.",p:"Low",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"Out of the Blue email - follow up",n:"You sent an Out of the Blue email 14 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-14"},
+  {t:"Innovate UK Venture Builder Pilot - complete registration",n:"Registration confirmed 15 May. Complete email verification and confirm next steps.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-15"},
+  {t:"Villa Auriga - follow up with Jose Maria Montero and Solvilla",n:"Multiple emails 15 May from Jose Maria Montero and Dennitsa Dimitrova at Solvilla.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-15"},
+  {t:"LIMPIEZAS AL DETALLE AIS - follow up with Leyla Griffiths at Solvilla",n:"Leyla Griffiths at Solvilla replied 15 May.",p:"Low",d:"",s:"Email",a:"Setupinireland",c:"2026-05-15"},
+  {t:"VoiceClub AI Limited - confirm all constitution amendment signatures",n:"VoiceClub AI Limited now incorporated. Multiple emails 14-15 May re constitution amendment.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-14"},
+  {t:"Eye-Identify - follow up with Pooya Saketi",n:"Multiple Eye-Identify emails 13-14 May. Confirm next steps.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-13"},
+  {t:"Villa El Rosario buyer claim - confirm next steps with Jose Maria",n:"Buyer dampness claim. You replied 13 May. Confirm if further action needed.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-13"},
+  {t:"LirOptics time-sensitive follow-up - confirm next steps",n:"You replied to LirOptics 15 May re continuing conversation.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-15"},
+  {t:"LirOptic Followup - confirm next steps",n:"You replied to LirOptic Followup 15 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-15"},
+  {t:"Moveon - follow up with Suleyman Turgut re LirOptics opportunity",n:"Suleyman Turgut at Moveon Technologies replied 6 May saying he was at a conference. Follow up now.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-06"},
+  {t:"Moveon - explore partnership for LirOptics adjustable lens technology",n:"Moveon has capabilities in nano-imprint lithography, injection molding and advanced optical coatings.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-06"},
+  {t:"Apex Fire and Security quote - review and respond",n:"You replied re Apex Fire and Security quote 5 May.",p:"Low",d:"",s:"Email",a:"Setupinireland",c:"2026-05-05"},
+  {t:"Fourier NextLeap Ventures Cycle 10 - apply urgently",n:"Ido Lapidot at NextLeap met 14 May. Cycle 10 investor presentation within one month.",p:"High",d:"2026-06-14",s:"Email",a:"ScienceWorks",c:"2026-05-14"},
+  {t:"Fourier intro meeting - confirm 26 May with Omri Barlev connection",n:"Calendar invite received for Fourier intro meeting 26 May.",p:"High",d:"2026-05-26",s:"Email",a:"ScienceWorks",c:"2026-05-11"},
+  {t:"Export control check University of Cardiff Spinout - confirm with David Hayes",n:"David Hayes replied 14 May re export controls. Erwin Wolf also replied 11 May.",p:"High",d:"",s:"Email",a:"ScienceWorks",c:"2026-05-14"},
+  {t:"VoiceClub constitution amendment - confirm all signature packs returned",n:"Multiple emails 10-11 May re signature packs with Siobhan Clarke and Akbar.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-05-11"},
+  {t:"VoiceClub Daniel Ostroff dubbing demos - follow up",n:"Daniel Ostroff followed up 10 May re dubbing demos. Keep engagement alive.",p:"Medium",d:"",s:"Email",a:"Voiceclub",c:"2026-05-10"},
+  {t:"VoiceClub Meta pitch - confirm sent and any responses received",n:"Drafts prepared for Meta, OpenAI and Anthropic in late April.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-04-28"},
+  {t:"Greg offer - confirm position with Omid and Andrew Grenville",n:"Greg offer letter and multiple follow-ups from Omid and Andrew Grenville 10-12 May.",p:"High",d:"",s:"Email",a:"Phosio",c:"2026-05-12"},
+  {t:"Phosio options vested - confirm Pulley account",n:"Pulley notified 25 Apr that your Phosio options have vested.",p:"Low",d:"",s:"Email",a:"Phosio",c:"2026-04-25"},
+  {t:"Fourier - approach Fine Structures Ventures again",n:"FSV and David Needle previously passed due to Meta services concern. That concern is now resolved.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier - approach Tsche Partners Tony Chow",n:"Taish do big numbers, good fit for Series A. Joe has a contact there.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier - follow up with NanoDimension re physical demo",n:"NanoDimension interested but need to see physical demo. Arrange visit when ready.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier - board meeting to discuss security vs consumer company separation",n:"Lawyers recommend opening a sister company to separate defense and consumer activities.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier - hire US-based CCO or Head of Business Development",n:"VCs flagging absence of commercial person as serious concern. Need US-based C-level commercial exec.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier - build manufacturing scale plan slide for investor deck",n:"Show three phases: R and D, prototype and scaling. Name blank manufacturer candidates.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier - send updated investor list to Omri for review",n:"Add names including Taish Partners and Five Structures. Challenge Mesh and Lamb Ventures board members.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Fourier NextLeap Ventures Cycle 10 application - submit urgently",n:"NextLeap meeting 14 May. Cycle 10 investor presentation within one month.",p:"High",d:"2026-06-14",s:"Granola",a:"Granola",c:"2026-05-14"},
+  {t:"VoiceClub strategic decision - dubbing platform vs voice AI agent",n:"Weili Wang meeting 13 May. Prioritise before US and UK outreach.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-13"},
+  {t:"VoiceClub Irish investor outreach - Amy Sarah Kieran Dylan",n:"Contact Amy at Delta, Sarah at Sure Valley, Kieran at Elkstone, Dylan at Frontline.",p:"High",d:"2026-05-29",s:"Granola",a:"Granola",c:"2026-05-13"},
+  {t:"VoiceClub Daniel Ostroff follow-up call same time next week",n:"Daniel O meeting 12 May. Considering intros for American, Chinese and Arabic dubbing markets.",p:"Medium",d:"2026-05-22",s:"Granola",a:"Granola",c:"2026-05-12"},
+  {t:"Send pitch deck and patent portfolio to Choon at Cycle Group",n:"Dan Aurelia meeting 12 May. Provide data room access for Fourier and ScienceWorks.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-05-12"},
+  {t:"Send Matias Henkel CVC details on Fourier PulpoSemi and Cognizi",n:"Joe Matias meeting 4 May. Include materials, chemistry details and relevant decks.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-05-04"},
+  {t:"PulpoSemi ArcTern term sheet - follow up with Robert Bushnell at Enterprise Ireland",n:"Robert Bushnell at Enterprise Ireland replied re PulpoSemi signed term sheet with Arctern VC 19 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-19"},
+  {t:"Fourier special board meeting 26 May - confirm attendance",n:"Omri Barlev sent calendar invite for Fourier Special Board Meeting Tue 26 May 16:00-16:45 IST.",p:"High",d:"2026-05-26",s:"Email",a:"Exchange",c:"2026-05-19"},
+  {t:"Perman Jorayev Amadeus Capital - follow up on introduction",n:"Perman Jorayev at Amadeus Capital replied to connection email twice on 19 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-19"},
+  {t:"Solvotrin investor update - follow up with Daphne ONeill",n:"Daphne ONeill at Solvotrin replied re Investor Update 19 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-19"},
+  {t:"Fourier account statement - respond to Gal Attal at Made",n:"Gal Attal at Made replied re Account Statement Fourier Optics 18 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-18"},
+  {t:"PulpoSemi IPSI EI - revamp Expression of Interest with IPCIE collaboration aspects",n:"PulpoSemi Weekly Leaders Meeting 18 May. EI route changing. Revamp already submitted EoI document adding IPCIE collaboration aspects.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-18"},
+  {t:"Axelera PulpoSemi - follow up with Giuseppe Garcea",n:"Paul McCloskey introduced Giuseppe Garcea at Axelera AI 18 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-18"},
+  {t:"PulpoSemi Blueyard intro - follow up with David Byrd after intro call",n:"David Byrd at Blueyard emailed and met 20 May. Send short deck and confirm next steps.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-20"},
+  {t:"PulpoSemi EPIC Microsystems - review team and assess relevance",n:"Fergal Bonner forwarded EPIC Microsystems team info 20 May. David Byrd at Blueyard also mentioned them. Review and assess.",p:"Medium",d:"",s:"Email",a:"Exchange",c:"2026-05-20"},
+  {t:"PulpoSemi Seed Cap Table - review and respond to Seamus",n:"Seamus sent Seed Cap Table 20 May. Aisling Brennan at ShannonOConnor also forwarded Seed Cap Table same day.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-20"},
+  {t:"PulpoSemi Amadeus Capital - follow up with Perman Jorayev after meeting",n:"Perman Jorayev at Amadeus Capital sent follow-up email re PulpoSemi Amadeus meeting on 20 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-20"},
+  {t:"Deloitte payment - confirm actioned with Donncha Dillon",n:"Donncha Dillon at Deloitte replied re Payment on 20 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-20"},
+  {t:"PulpoSemi Blueyard - send short deck and confirm next steps with David Byrd",n:"Blueyard intro meeting 20 May. David Byrd is a software engineer and chip industry investor. Send short deck and follow up.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-20"},
+  {t:"PulpoSemi GF MOU - revise language based on Francois feedback",n:"Blueyard meeting 20 May. Francois at GF indicated original MOU language was too aggressive. PulpoSemi was behaving too big. Revise tone and scope with Seamus.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-20"},
+  {t:"VoiceClub OpenAI definitive agreement - prepare first draft once board approves",n:"Daniel O VoiceClub meeting 19 May. Once board rubber stamps term sheet OpenAI will prepare first draft of definitive agreement. Track timeline and keep momentum.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-19"},
+  {t:"VoiceClub Daniel Ostroff - follow up on animation company introductions",n:"Daniel O VoiceClub meeting 19 May. Daniel is preparing a page of animation company introductions with proposed commission terms. Follow up when received.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-05-19"},
+  {t:"PulpoSemi ArcTern due diligence - follow up with Cian Kiely at ShannonOConnor",n:"Cian Kiely at ShannonOConnor replied re PulpoSemi ArcTern due diligence questionnaire 21 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-21"},
+  {t:"PulpoSemi employee and contractor agreements - follow up with Cian Kiely",n:"Cian Kiely at ShannonOConnor replied re Pulpo Employee and Contractors Agreements 21 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-21"},
+  {t:"PulpoSemi JDA follow up - review and respond to Kieran Drain",n:"Kieran Drain forwarded Follow up on JDA thread 21 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-21"},
+  {t:"Sierra Ventures - follow up with Ben Yu after Seamus thank you email",n:"Seamus sent thank you to Ben Yu at Sierra Ventures 21 May. Ben Yu replied 21 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-21"},
+  {t:"Check that Alicia is insured on car",n:"Task added via shortcut 21 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-21"},
+  {t:"Call washing machine repair company",n:"Task added via shortcut 21 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-21"},
+  {t:"Follow up with Dublin lip syncing guy",n:"Task added via shortcut 21 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-21"},
+  {t:"Contact Michelle about Granny house",n:"Task added via shortcut 21 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-21"},
+  {t:"VoiceClub Critical Items - follow up with John Bosco French",n:"John Bosco French replied re VoiceClub Critical Items 21 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-21"},
+  {t:"VoiceClub Alice and Lewis dubbed - review and approve with John Bosco French",n:"John Bosco French sent Alice and Lewis dubbed for review 21 May.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-05-21"},
+  {t:"Xora VC PulpoSemi intro - follow up with Dinesh Ganesan and confirm engagement",n:"Dinesh Ganesan at ArcTern introduced Xora VC 24 May. Seamus also replied. Follow up and confirm engagement.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-24"},
+  {t:"Ricard Menchon Enrich employment contract - review and sign",n:"Seamus sent Ricard Menchon Enrich employment contract 24 May.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-24"},
+  {t:"Drew Nelson Net Zero Semi - follow up after Aurelia introduction",n:"Drew Nelson at Net Zero Semi replied to Aurelia follow up chain 24 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-24"},
+  {t:"Review Table - complete table",n:"Task added via shortcut 22 May.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-05-22"},
+  {t:"Villa Auriga pending invoices - review and respond to CDS Building Group",n:"CDS Building Group sent pending invoices for Villa Auriga 22 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-22"},
+  {t:"Dan Choon Cycle Group meeting - follow up after rescheduled session",n:"Dan Choon proposed new time for Aurelia meeting 22 May. Confirm outcome and next steps.",p:"Medium",d:"",s:"Email",a:"ScienceWorks",c:"2026-05-22"},
+  {t:"PulpoSemi Samsung visit Cork - prepare for visit second half of June",n:"XPAND ArcTern Pulpo meeting 22 May. Samsung and Semi Five visit to Cork confirmed for second half of June. Connor under the gun to prepare. Three-way NDA in place and PDK access granted.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-22"},
+  {t:"PulpoSemi GF - confirm competitor carve-out language agreed in writing",n:"XPAND ArcTern Pulpo meeting 22 May. GF verbally agreed competitor carve-out requiring IDMs to license directly from PulpoSemi. Seamus sent summary email. GF response was they are deliberating on definition of competitor. Confirm in writing.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-22"},
+  {t:"PulpoSemi Samsung strategic partnership - ask ArcTern to reach out to Samsung re term sheet",n:"US Trip Debrief 22 May. Samsung Catalyst and Semi Five very enthusiastic. Most likely check of the week was a Samsung check. Ask Tyler at ArcTern to reach out to Samsung contacts to reinforce term sheet interest.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-22"},
+  {t:"PulpoSemi ArcTern AB next steps - follow up with Conor OSullivan and Kieran Drain",n:"Conor OSullivan at ABVEN sent AB Next Steps email 25 May. Kieran Drain and Seamus also replied. Action for Kieran flagged.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-25"},
+  {t:"Apex VC PulpoSemi - prepare for meeting Mon 1 Jun 2pm IST with Tim Hos",n:"Tim Hos at Apex VC confirmed meeting Mon 1 Jun 2pm-3pm IST on 25 May. Seamus also accepted.",p:"High",d:"2026-06-01",s:"Email",a:"ScienceWorks",c:"2026-05-25"},
+  {t:"PulpoSemi COM338 investment - review ShannonOConnor documentation and ESOP briefing note",n:"Aisling Brennan forwarded COM338 PulpoSemi Investment documents 25 May. Seamus also forwarded ESOP Schemes Briefing Note from ShannonOConnor.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-05-25"},
+  {t:"Follow up with Stuart and Tang about Eye identity",n:"Task added via shortcut 25 May.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-25"},
+  {t:"LirOptic - respond to Simon Forsyth and Dominic Zerulla re update request",n:"Simon Forsyth at Rocfor sent LirOptic Update Request 25 May. Dominic Zerulla at UCD also replied.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-05-25"},
+  {t:"VoiceClub SVV intro - follow up with Saurabh Kumar",n:"Weili Wang at ABVEN introduced Saurabh Kumar at SVV to VoiceClub 25 May. Saurabh replied same day.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-05-25"},
+  {t:"VoiceClub Critical Items - follow up with Siobhan Clarke re latest reply",n:"Siobhan Clarke replied re VoiceClub Critical Items on 25 May.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-05-25"},
+  {t:"VoiceClub - send VC pitch deck and voice agent demo to investors",n:"Akbar Joe meeting 25 May. Voice agent live. Send VC pitch deck and TikTok and Instagram dubbing demos to VCs today including investors being met in US this week.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-25"},
+  {t:"VoiceClub - get TikTok and Instagram dubbing demo links from Akbar",n:"Akbar Joe meeting 25 May. Akbar has great TikTok and Instagram demos across multiple languages. Get links before US investor meetings. Include before and after in both languages.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-25"}
+];
+const NEW_TASKS = [
+  {t:"CREAL JATA meeting - follow up with Tomas Sluka after 5 Jun call",n:"Tomas Sluka sent updated JATA invite for Fri 5 Jun 9:30am-10:30am GMT+2 on 5 Jun. Attend and follow up on outcomes.",p:"High",d:"2026-06-05",s:"Email",a:"Exchange",c:"2026-06-05"},
+  {t:"PulpoSemi Seed Round Legal workstream - action Dinesh Ganesan email",n:"Dinesh Ganesan sent Pulpo Seed Round Legal workstream email 4 Jun. Review and action with Taylor Wessing.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"PulpoSemi investor intro deck last slide timeline - review and respond to Seamus",n:"Seamus sent Last Slide timeline in attached 4 Jun. Dinesh Ganesan also replied re timeline on 4 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"PulpoSemi investor intro deck - review Seamus shared version",n:"Seamus shared PulpoSemi Investor Intro Extended 051126 - Send via Google Drive 4 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"PulpoSemi correct place for pitches link - confirm with Seamus",n:"Seamus sent Correct place for Pitches Link 4 Jun.",p:"Medium",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"PulpoSemi Business Plan and Budget feedback - follow up with Seamus re Dinesh meeting",n:"Seamus sent feedback on Business Plan and Budget Framework Meeting yesterday 4 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"PulpoSemi Engineering Gantt Charts - review and respond to Seamus Denis McCarthy Conor OKeeffe",n:"Seamus sent Engineering Gantt Charts 3 Jun. Denis McCarthy and Conor OKeeffe replied 3-4 Jun. Kieran Drain also replied re Gantt Charts 3 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"Mesh VC PulpoSemi intro - follow up with Dinesh Ganesan and Tony Fai",n:"Dinesh Ganesan sent Mesh VC Pulpo Semi Intro 4 Jun. Tony Fai at Mesh VC replied 4 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"PulpoSemi Follow on Due Diligence from Taylor Wessing - review and action",n:"Cian Kiely at SOC forwarded PulpoSemi Follow on Due Diligence Queries from Taylor Wessing 4 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"Matter Ventures - follow up with Kieran Drain re intro",n:"Kieran Drain sent Matter Ventures email 4 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-04"},
+  {t:"CREAL definitive agreement ETA 15-20 June - follow up with Andre Israel and Tony Kim",n:"Andre Israel sent ETA 1st draft 15 to 20 June on 3 Jun. Tony Kim at Centerview replied 3 Jun. Multiple ETA emails from Andre Israel 3 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"PulpoSemi hosting and licence discussion and Samsung visit - review Seamus update",n:"Seamus sent PulpoSemi hosting yesterday and licence discussion and Samsung visit to IRL email 3 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"EIP Dylan Small PulpoSemi - follow up after multiple replies 3 Jun",n:"Dylan Small at Energy Impact Partners replied re EIP Pulpo Semi intro 3 Jun. Seamus and Fergal Bonner also replied.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"VSquared Lise Rechsteiner - follow up after intro meeting and confirm Mon 8 Jun 9am call",n:"Lise Rechsteiner at VSquared sent invite for Pulposemi VSquared Mon 8 Jun 9am-9:45am GMT+1 on 3 Jun. Multiple VSquared intro replies 3 Jun.",p:"High",d:"2026-06-08",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"Xpand decision PulpoSemi - follow up with Conor OSullivan and Dinesh Ganesan",n:"Multiple Xpand decision PulpoSemi replies 2-3 Jun from Conor OSullivan, Dinesh Ganesan and Seamus.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"UCC Sally Cudmore - follow up re PulpoSemi ArcTern seed round preliminary approval",n:"Sally Cudmore at UCC replied re PulpoSemi ArcTern Lead VC Seed Round seeking preliminary approval 3 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"COM338 PulpoSemi investment - follow up with Catherine McKnight at SOC",n:"Catherine McKnight at SOC replied re COM338 PulpoSemi Limited Investment 3 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"Contrarian Patrikas Feiferas - follow up after two replies 2 Jun",n:"Patrikas Feiferas at Contrarian replied twice re Contrarian Pulpo intro on 2 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-02"},
+  {t:"SemiFive Steven Yang - follow up re Cork meeting thank you email thread",n:"Steven Yang at SemiFive USA replied re Cork meeting thank you thread 2 Jun. Seamus also replied.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-02"},
+  {t:"Plural Sophie Napier and Carina Namih - follow up after PulpoSemi Plural replies",n:"Sophie Napier and Carina Namih at Plural both replied re PulpoSemi Plural on 2 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-02"},
+  {t:"PulpoSemi strategy for GF meeting - follow up on Seamus playbook email",n:"Seamus replied re Strategy for the meeting today - Thoughts Playbook on 2 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-02"},
+  {t:"PulpoSemi tax advice services - action Denis McCarthy email",n:"Denis McCarthy sent Tax Advice Services email 3 Jun.",p:"Medium",d:"",s:"Email",a:"Exchange",c:"2026-06-03"},
+  {t:"PulpoSemi Cambium introduction - follow up with Kieran Drain re 2 Jun reply",n:"Kieran Drain replied re PulpoSemi Introduction on 2 Jun.",p:"High",d:"",s:"Email",a:"Exchange",c:"2026-06-02"},
+  {t:"CREAL Zeiss OAI draft agreement - review and respond to Tomas Sluka forwarded draft",n:"Tomas Sluka forwarded Draft Agreement Zeiss-CREAL-OAI to Setupinireland on 4 Jun. Earlier forwarded from CREAL account also.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"VoiceClub TCD Term Sheet - confirm signed via Adobe Acrobat Sign",n:"Adobe Acrobat Sign confirmed TCD VoiceClub Term Sheet Final 1.6.26 Clean completed 4 Jun. Siobhan Clarke and Akbar both replied re Term Sheet Signed 4-5 Jun.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"VoiceClub dubbing customer pitch email - review draft with Akbar and Siobhan Clarke",n:"Siobhan Clarke and Akbar replied re Dubbing Customer Pitch Email Draft on 4 Jun.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Peter Smyth XCeleprint - confirm meeting Mon 8 Jun",n:"Peter Smyth replied re Meet Monday 8th on 4 Jun. Also sent PeterS XCL and Joe email 4 Jun.",p:"High",d:"2026-06-08",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Foreign Bank Account Report Deloitte - respond urgently second overdue notice",n:"Deloitte sent Your Foreign Bank Account Report Response Overdue on 4 Jun. Second overdue notice.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"EnduranceSemi Founders Meeting - rescheduled to Mon 15 Jun 11am - update calendar",n:"Ger OKeeffe updated EnduranceSemi Founders Meeting to Mon 15 Jun 11am-11:45am IST on 4 Jun. Previous Thu 4 Jun meeting canceled.",p:"Medium",d:"2026-06-15",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Solvotrin Daphne ONeill - follow up on Investor Update reply",n:"Daphne ONeill at Solvotrin replied re Investor Update on 4 Jun.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Akbar Ireland visa family - follow up re documents request",n:"Akbar Majidi replied re Ireland visa Join family Request for documents on 4 Jun.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Aurelia Cardiff quotation 2 systems - follow up with Erwin Wolf re reply",n:"Erwin Wolf replied re Cardiff Uni quotation for 2 systems on 3 Jun.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-06-03"},
+  {t:"CogniSea Moses Asom - follow up on call to discuss reply and exec meeting request",n:"Moses Asom at BOSS Capital replied re Call to discuss CogniSea on 3 Jun. Augusto also sent exec meeting request 2 Jun.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-03"},
+  {t:"Jose Maria Montero - respond to email 3 Jun from info@josemariamonteroabogados",n:"Jose Maria Montero sent email from info@josemariamonteroabogados 3 Jun re COMPLETION BREAKDOWN PAYMENTS AND RETENTIONS. Earlier blank email also received 3 Jun.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-03"},
+  {t:"Dennitsa Solvilla - respond to email 3 Jun",n:"Dennitsa Dimitrova at Solvilla sent email 3 Jun.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-06-03"},
+  {t:"Endurance Semi GF meeting response - review Ger OKeeffe and Alan Blake drafted responses",n:"Ger OKeeffe sent DRAFTED RESPONSE GF Endurance-Semi Meeting 4 Jun. Alan Blake also replied 4 Jun. Francois Hebert at GF replied 4 Jun.",p:"High",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Omri weekly update canceled Thu 11 Jun - reschedule",n:"Omri Barlev canceled Omri Joe Weekly Update Thu 11 Jun 10am on 4 Jun. Reschedule.",p:"Medium",d:"",s:"Email",a:"Setupinireland",c:"2026-06-04"},
+  {t:"Joe Scott McEldowney catch up - follow up on reply",n:"Scott McEldowney replied re Joe Scott Catch Up on 4 Jun.",p:"Medium",d:"",s:"Email",a:"ScienceWorks",c:"2026-06-04"},
+  {t:"Fourier Series A revenue projector spreadsheet - review Omri Barlev shared Google Sheet",n:"Omri Barlev shared Fourier Optics Series A Revenue Projector and Use of Proceeds Google Sheet on 2 Jun.",p:"High",d:"",s:"Email",a:"ScienceWorks",c:"2026-06-02"},
+  {t:"Aurelia data room - follow up on Menachem Tabanpour share request",n:"Menachem Tabanpour requested access to the Aurelia data room via Google Drive share on 31 May.",p:"High",d:"",s:"Email",a:"ScienceWorks",c:"2026-05-31"},
+  {t:"VoiceClub James Wise Balderton Capital - follow up on Emotion-Aware Voice AI reply",n:"James Wise at Balderton Capital replied re Emotion-Aware Voice AI on 3 Jun.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-06-03"},
+  {t:"VoiceClub Frontline Dylan Scully - confirm meeting Tue 16 Jun 10am",n:"Dylan Scully at Frontline sent invite for Frontline VoiceClub meeting Tue 16 Jun 10am-10:30am IST on 3 Jun.",p:"High",d:"2026-06-16",s:"Email",a:"Voiceclub",c:"2026-06-03"},
+  {t:"VoiceClub Frontline Stephen McIntyre and Dylan Scully - follow up on Trinity Spinout email replies",n:"Dylan Scully and Stephen McIntyre at Frontline replied re Trinity Spinout VoiceClub Emotion-Aware Voice AI on 3 Jun.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-06-03"},
+  {t:"VoiceClub Daniel Ostroff A Question - review and respond",n:"Daniel Ostroff sent A question email 2 Jun. Akbar replied 3 Jun.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-06-02"},
+  {t:"VoiceClub Draft for Google Akbar - review John Bosco French draft and respond",n:"Akbar sent Draft for Google Akbar 2 Jun. John Bosco French replied 2 Jun.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-06-02"},
+  {t:"VoiceClub Elliott Griffin BVP - follow up on Trinity Spinout email reply",n:"Elliott Griffin at BVP replied re Trinity Spinout VoiceClub Emotion-Aware Voice AI on 2 Jun.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-06-02"},
+  {t:"VoiceClub Dermot Berkery Delta - follow up on Two Topics reply 2 Jun second reply",n:"Dermot Berkery at Delta replied re Two Topics on 2 Jun. Second reply in thread.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-06-02"},
+  {t:"VoiceClub Anne Martina Conor Patton - follow up on due diligence questions reply",n:"Conor Patton at Anne Martina replied re VoiceClub due diligence questions answers on 29 May.",p:"High",d:"",s:"Email",a:"Voiceclub",c:"2026-05-29"},
+  {t:"PulpoSemi ST Microelectronics and Infineon - schedule meetings next week",n:"PulpoSemi Cambium meeting 29 May. Kieran has ST and Infineon wanting to talk about vertical and integrated power. ST in morning and Infineon calling afternoon. Schedule meetings next week.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-29"},
+  {t:"PulpoSemi European CHIPS Act non-dilutive funding - identify and apply for opportunities",n:"PulpoSemi Cambium meeting 29 May. European CHIPS Act programs worth four to five million euro per year over five years. GF Nokia ST and others are partners. Identify and apply for relevant programs.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-29"},
+  {t:"CREAL OpenAI contract - escalate to Tang for five-way call if Marco no response by Monday",n:"CREAL Weekly Call 29 May. Technical deliverables ready 5 Jun. Cannot ship without signed agreement. If no ETA from Marco by Monday morning escalate to Tang for another five-way call. Unacceptable cadence.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-29"},
+  {t:"CREAL Lens Card - send proof of concept quote to Alcon today",n:"CREAL Weekly Call 29 May. Alcon only want quote for proof of concept not full commercial discussion yet. Andre and Tomas to agree quote and send today before CREAL AGM.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-29"},
+  {t:"CREAL Alcon contract - monitor exclusivity issues causing two week delay",n:"CREAL Weekly Call 29 May. Alcon lawyer did not understand exclusivity constraints from beginning. Now must go back for commercial approval. Likely another two weeks delay. Monitor closely.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-05-29"},
+  {t:"Fourier - send P&L and balance sheet to Fergal Maher at ACTinBlack",n:"Fourier ACTinBlack SAFE meeting 2 Jun. ACTinBlack requested P and L and balance sheet. Omri to send. Confirm sent.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Fourier - maintain regular updates with Reimer at ACTinBlack",n:"Fourier ACTinBlack SAFE meeting 2 Jun. Reimer Vonessen at ACTinBlack is the key relationship. Keep him updated regularly as priority relationship.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Voxel Sensors - follow up on Unreal connection via back channel for Boris Greenberg",n:"Voxel Sensors dark deck review 2 Jun. Explore back channel connection to Unreal for Boris Greenberg. Boris needs this introduction.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Voxel Sensors - schedule follow-up meeting next week re deck refinements",n:"Voxel Sensors dark deck review 2 Jun. Deck needs refinements. Schedule follow-up meeting next week.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Apex VC - follow up for fast-track decision by end of week",n:"Apex PulpoSemi meeting 2 Jun. Tim Hos confirmed Mon 8 Jun call. Asked to fast-track decision. Apex near end of fund and prioritizing later stage but still interested. Follow up.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"PulpoSemi - schedule technical deep dive call with Apex colleague re magnetics",n:"Apex PulpoSemi meeting 2 Jun. Tim Hos wants to bring in colleague with deep magnetics background for technical deep dive. Schedule call.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Endurance Semi - follow up with Peter Ward re GaN on 3C SiC collaboration proposal for GF",n:"GF Endurance Semi meeting 2 Jun. GaN on 3C SiC identified as best collaboration area. GF has manufacturing capability. Peter Ward to prepare collaboration proposal.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Endurance Semi - locate Cambridge University papers on GaN epi work for GF",n:"GF Endurance Semi meeting 2 Jun. Cambridge University has done GaN epi work relevant to GF discussion. Locate papers and share with GF team.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Aurelia - contact Polaris CTO Corey re optical switching supply chain and customer strategy",n:"Flatlight Aurelia Optical Switching meeting 2 Jun. Corey at Polaris is the right person for supply chain and customer strategy conversation on optical switching. Contact him.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"Aurelia - explore Corning as strategic partner for data center optical switching",n:"Flatlight Aurelia Optical Switching meeting 2 Jun. Corning identified as potential strategic partner for data center optical switching opportunity. Explore partnership.",p:"Medium",d:"",s:"Granola",a:"Granola",c:"2026-06-02"},
+  {t:"PulpoSemi - develop 4 budget scenarios for ArcTern",n:"PulpoSemi Funding Plan meeting 3 Jun. Tyler requested 4 scenarios: 8M conservative, 8M with non-dilutive, 10M ambitious, unrestricted accelerated plan. ArcTern to provide framework template. Complete within a day or two.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"PulpoSemi - file first patent by July 10th deadline",n:"PulpoSemi Funding Plan meeting 3 Jun. First priority patent filing is a legal deadline by July 10th. Must be filed on time.",p:"High",d:"2026-07-10",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"PulpoSemi - develop customer design tool automated PIVR chiplet array freemium model",n:"PulpoSemi Funding Plan meeting 3 Jun. New go-to-market strategy. Automated customer designing tool for PIVR chiplet array. Customers can pre-prove power and energy savings for their specific application. Freemium model. Myself Connor and Twei to sell into customers.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"PulpoSemi - target Broadcom Marvell MediaTek as primary design tool customers",n:"PulpoSemi Funding Plan meeting 3 Jun. These three customers virtually supply all hyperscaler PIVR design requirements. Target them for the automated design tool.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"PulpoSemi - follow up call Friday with Seamus re refined project structure and 7-workstream framework",n:"PulpoSemi Funding Plan meeting 3 Jun. Seven work streams identified including patents magnetics two volt PIVR five volt PIVR commercial customer acquisition and Samsung. Follow up with Seamus to finalize.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"VoiceClub - send pitch deck and 11 Labs benchmarking comparison to Saurabh Kumar at SVV",n:"SVV meeting 3 Jun. Saurabh Kumar wants pitch deck and benchmarking of VoiceClub model versus 11 Labs. Send after call.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"VoiceClub - schedule in-person meeting with Saurabh Kumar week after next",n:"SVV meeting 3 Jun. Saurabh Kumar wants to meet in person in Dublin or Trinity. Schedule for week after next when he is back from London.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"FOV Ventures - follow up with Dave Haynes in couple weeks if no contact",n:"FOV Ventures meeting 3 Jun. Dave Haynes is formalizing scout and venture partner structure. He mentioned Joe by name when thinking about these roles. Follow up in couple of weeks if no contact.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"CogniSea - call Chris Smith again re robotics customer validation",n:"Fourier Weekly Augusto 3 Jun. Already left voicemail. Call again. This is one of four reasonable probabilities for the robotics customer validation Malcolm at BOSS Capital requires.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"CogniSea - call Swen from Franca Agile if no response by Friday",n:"Fourier Weekly Augusto 3 Jun. Swen from Franca Agile has not responded to last ping. Call him Friday if no response. One of four robotics customer validation prospects.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"CogniSea - get Ingrid intro to CTO for technical discussion via Augusto",n:"Fourier Weekly Augusto 3 Jun. Ingrid has a CTO at her robotics company. Augusto to ask Ingrid for intro to CTO for technical discussion about CogniSea sensor application.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"Aurelia Cycle Group term sheet - follow up with Erwin Friday if not received",n:"Aurelia meeting 3 Jun. Insider info via brother confirms Cycle Group issued term sheet yesterday. Tao making follow-up by end of week. Follow up Friday if not received.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"Aurelia - contact UK support agents for ICUR exploit program grant application",n:"Aurelia meeting 3 Jun. Need UK support agents for ICUR exploit program. Application requires completion of program before applying. Ask Jael at Cardiff University to identify the right UK contacts.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"Aurelia CLN - push for 15M conversion cap with Infini currently 5M",n:"Gerard Aurelia CLN meeting 3 Jun. Dan at Cycle Group term sheet has 5M conversion cap which is too low. Push for 15M as business justification. Currently written under Luxembourg law but needs Irish law compliance review.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"Aurelia CLN - get Aisling initial review and cost estimate for CLN document",n:"Gerard Aurelia CLN meeting 3 Jun. Get Aisling at ShannonOConnor to review CLN document for Irish law compliance and give initial cost estimate before doing full markup.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"Aurelia - follow up Friday morning call with Gerard re CLN structure",n:"Gerard Aurelia CLN meeting 3 Jun. Friday morning call confirmed with Gerard and Alan to discuss GF issues and CLN next steps. Confirm attendance.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-03"},
+  {t:"PulpoSemi Toyota - confirm professional urgency signalled and follow up on IC process",n:"ArcTern Pulpo meeting 4 Jun. Tyler confirmed Toyota still asking questions on competition management and IP. Likely going to IC. ArcTern not over-promising to Toyota. Signal urgency professionally.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"},
+  {t:"PulpoSemi M Ventures - send NRL GF call notes tech DD report as requested",n:"ArcTern Pulpo meeting 4 Jun. M Ventures asked for NRL documents GF call notes and tech DD report. Send immediately.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"},
+  {t:"PulpoSemi M Ventures - arrange direct hyperscaler or GF reference calls for DD",n:"ArcTern Pulpo meeting 4 Jun. M Ventures want direct call with hyperscaler or GF. In first instance offer direct call with Joe or Seamus. Only set up GF call if absolutely necessary.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"},
+  {t:"PulpoSemi Samsung Catalyst - follow up with Kieran re investment timeline clarity",n:"ArcTern Pulpo meeting 4 Jun. Samsung still enthusiastic but timeline unclear. Kieran is managing this engagement. Clarify timeline and whether they can close with this round.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"},
+  {t:"PulpoSemi Silicon Catalyst Angels Rick - schedule meeting next week currently in Asia",n:"ArcTern Pulpo meeting 4 Jun. Rick from Silicon Catalyst Angels currently in Asia. Pinged last week. Schedule meeting next week and signal things moving fast.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"},
+  {t:"PulpoSemi - communicate June closing target to all secondary investors once 1-2 commitments confirmed",n:"ArcTern Pulpo meeting 4 Jun. Once one or two extra investors confirmed beyond ArcTern communicate June closing target to all secondary investors including Samsung and Silicon Catalyst Angels.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"},
+  {t:"PulpoSemi - prepare 4-scenario business plan update post Seamus Gantt chart request",n:"ArcTern Pulpo meeting 4 Jun. Seamus sent emails to team requesting detailed Gantt charts and breakdowns after investor feedback. Prepare 4-scenario business plan linking to 7-workstream framework.",p:"High",d:"",s:"Granola",a:"Granola",c:"2026-06-04"}
+];
+// ── NEW ARCHITECTURE ──────────────────────────────────────────────────────────
+// RAW seeds localStorage on first load only.
+// NEW_TASKS merges in on every load - skipping titles already in localStorage.
+// localStorage is ALWAYS the source of truth.
+// Deletions, completions and edits in localStorage are NEVER overwritten.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function initTasks() {
+  const saved = ls.get("tasks_v3");
+  // Load deleted titles set - persists across file updates
+  const deletedTitles = ls.get("deleted_titles_v3") || [];
+  const deletedNorms = new Set(deletedTitles.map(norm));
+
+  if (saved && Array.isArray(saved) && saved.length > 0) {
+    // localStorage has data - merge in NEW_TASKS not already present and not deleted
+    const savedNorms = new Set(saved.map(t => norm(t.title)));
+    const toAdd = NEW_TASKS.filter(t => !savedNorms.has(norm(t.t)) && !deletedNorms.has(norm(t.t)));
+    if (toAdd.length === 0) return saved;
+    const now = Date.now();
+    const added = toAdd.map((t, i) => ({ id: now + i, done: false, title: t.t, notes: t.n, priority: t.p, due: t.d, source: t.s, account: t.a, created: t.c }));
+    const merged = [...saved, ...added];
+    ls.set("tasks_v3", merged);
+    return merged;
+  } else {
+    // First load - seed from RAW + NEW_TASKS, skipping deleted titles
+    const all = [...RAW, ...NEW_TASKS];
+    const seen = new Set();
+    const deduped = all.filter(t => {
+      const n = norm(t.t);
+      if (seen.has(n) || deletedNorms.has(n)) return false;
+      seen.add(n);
+      return true;
+    });
+    const now = Date.now();
+    const initial = deduped.map((t, i) => ({ id: now + i, done: false, title: t.t, notes: t.n, priority: t.p, due: t.d, source: t.s, account: t.a, created: t.c }));
+    ls.set("tasks_v3", initial);
+    return initial;
+  }
+}
+
+function Dot({ p }) {
+  return h("span", { style: { width: 8, height: 8, borderRadius: "50%", background: DOTS[p] || "#ccc", display: "inline-block", flexShrink: 0, marginTop: 2 } });
+}
+function Chip({ label, active, onClick }) {
+  return h("button", { onClick, style: { fontSize: 12, fontWeight: active ? 600 : 400, padding: "4px 12px", borderRadius: 6, cursor: "pointer", border: "none", whiteSpace: "nowrap", background: active ? "#111" : "#f0f0f0", color: active ? "#fff" : "#555" } }, label);
+}
+
+function Row({ task: k, onToggle, onDelete, onUpdate }) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [del, setDel] = useState(false);
+  const [draft, setDraft] = useState({ title: k.title, notes: k.notes || "", priority: k.priority, due: k.due || "", created: k.created || "" });
+  const startEdit = e => { e.stopPropagation(); setDraft({ title: k.title, notes: k.notes || "", priority: k.priority, due: k.due || "", created: k.created || "" }); setEditing(true); setOpen(true); };
+  const saveEdit = () => { if (!draft.title.trim()) return; onUpdate(k.id, draft); setEditing(false); };
+  const cancelEdit = () => setEditing(false);
+  return h("div", { style: { borderBottom: "0.5px solid #e8e8e8", opacity: k.done ? 0.5 : 1 } },
+    h("div", { style: { display: "flex", gap: 12, alignItems: "center", padding: "14px 4px", cursor: "pointer" }, onClick: () => !editing && setOpen(v => !v) },
+      h("button", { onClick: e => { e.stopPropagation(); onToggle(k.id); }, style: { width: 22, height: 22, borderRadius: 6, flexShrink: 0, border: k.done ? "none" : "1.5px solid #ccc", background: k.done ? "#1D9E75" : "#f7f7f7", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" } },
+        k.done && h("i", { className: "ti ti-check", style: { fontSize: 13, color: "#fff" } })),
+      h(Dot, { p: k.priority }),
+      h("span", { style: { flex: 1, fontSize: 14, fontWeight: 500, color: "#111", textDecoration: k.done ? "line-through" : "none", lineHeight: 1.4 } }, k.title),
+      h("div", { style: { display: "flex", gap: 8, alignItems: "center", flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" } },
+        k.created && h("span", { style: { fontSize: 11, color: "#999", display: "flex", alignItems: "center", gap: 3 } }, h("i", { className: "ti ti-file-time", style: { fontSize: 12 } }), " ", k.created),
+        k.due && h("span", { style: { fontSize: 11, color: "#999", display: "flex", alignItems: "center", gap: 3 } }, h("i", { className: "ti ti-calendar", style: { fontSize: 12 } }), " ", k.due),
+        k.source === "Email" && k.account && h("span", { style: { fontSize: 11, color: SRCC.Email, display: "flex", alignItems: "center", gap: 3 } }, h("i", { className: "ti ti-mail", style: { fontSize: 12 } }), " ", k.account),
+        k.source === "Granola" && h("span", { style: { fontSize: 11, color: SRCC.Granola, display: "flex", alignItems: "center", gap: 3 } }, h("i", { className: "ti ti-notebook", style: { fontSize: 12 } }), " Granola"),
+        k.source === "Manual" && h("span", { style: { fontSize: 11, color: SRCC.Manual, display: "flex", alignItems: "center", gap: 3 } }, h("i", { className: "ti ti-pencil", style: { fontSize: 12 } }), " Manual"),
+        h("button", { onClick: startEdit, style: { fontSize: 12, color: "#666", background: "none", border: "0.5px solid #ddd", borderRadius: 6, padding: "3px 10px", cursor: "pointer", display: "flex", alignItems: "center", gap: 4 } }, h("i", { className: "ti ti-edit", style: { fontSize: 12 } }), " Edit"),
+        del ? h("span", { style: { display: "flex", gap: 6 }, onClick: e => e.stopPropagation() },
+          h("button", { onClick: () => onDelete(k.id), style: { fontSize: 12, fontWeight: 600, background: "#E24B4A", color: "#fff", border: "none", borderRadius: 6, padding: "3px 10px", cursor: "pointer" } }, "Delete"),
+          h("button", { onClick: () => setDel(false), style: { fontSize: 12, padding: "3px 8px", borderRadius: 6, cursor: "pointer" } }, "Cancel"))
+        : h("button", { onClick: e => { e.stopPropagation(); setDel(true); }, style: { fontSize: 12, color: "#E24B4A", background: "none", border: "0.5px solid #E24B4A", borderRadius: 6, padding: "3px 10px", cursor: "pointer" } }, "Delete"),
+        h("i", { className: "ti " + (open ? "ti-chevron-up" : "ti-chevron-down"), style: { fontSize: 14, color: "#aaa" } })
+      )
+    ),
+    open && h("div", { style: { padding: "0 4px 16px 56px" } },
+      editing ? h("div", { onClick: e => e.stopPropagation() },
+        h("input", { value: draft.title, onChange: e => setDraft(d => ({ ...d, title: e.target.value })), onKeyDown: e => { if (e.key === "Enter") saveEdit(); if (e.key === "Escape") cancelEdit(); }, autoFocus: true, style: { width: "100%", fontSize: 14, fontWeight: 500, marginBottom: 8 } }),
+        h("textarea", { value: draft.notes, onChange: e => setDraft(d => ({ ...d, notes: e.target.value })), placeholder: "Notes (optional)", rows: 3, style: { width: "100%", fontSize: 13, marginBottom: 10, resize: "vertical", lineHeight: 1.5 } }),
+        h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 12 } },
+          h("label", { style: { fontSize: 12, color: "#555", display: "flex", alignItems: "center", gap: 6 } }, "Priority ", h("select", { value: draft.priority, onChange: e => setDraft(d => ({ ...d, priority: e.target.value })), style: { fontSize: 13 } }, PRIORITIES.map(p => h("option", { key: p }, p)))),
+          h("label", { style: { fontSize: 12, color: "#555", display: "flex", alignItems: "center", gap: 6 } }, "Due ", h("input", { type: "date", value: draft.due, onChange: e => setDraft(d => ({ ...d, due: e.target.value })), style: { fontSize: 13 } })),
+          h("label", { style: { fontSize: 12, color: "#555", display: "flex", alignItems: "center", gap: 6 } }, "Source date ", h("input", { type: "date", value: draft.created, onChange: e => setDraft(d => ({ ...d, created: e.target.value })), style: { fontSize: 13 } }))
+        ),
+        h("div", { style: { display: "flex", gap: 8 } },
+          h("button", { onClick: saveEdit, style: { fontSize: 13, fontWeight: 600, background: "#1D9E75", color: "#fff", border: "none", borderRadius: 8, padding: "6px 18px", cursor: "pointer" } }, "Save"),
+          h("button", { onClick: cancelEdit, style: { fontSize: 13, padding: "6px 14px", borderRadius: 8, cursor: "pointer" } }, "Cancel")
+        )
+      ) : h("div", null,
+        k.notes && h("p", { style: { margin: "0 0 8px", fontSize: 14, color: "#555", lineHeight: 1.6 } }, k.notes),
+        h("p", { style: { margin: 0, fontSize: 12, color: "#aaa" } }, "Click Edit to modify this task")
+      )
+    )
+  );
+}
+
+function Modal({ onClose, children }) {
+  return h("div", { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-start", justifyContent: "center", zIndex: 200, padding: "40px 16px", overflowY: "auto" } },
+    h("div", { style: { background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: "24px 28px", width: "100%", maxWidth: 540, margin: "auto" } }, children));
+}
+
+function ExportModal({ tasks, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const data = JSON.stringify({ tasks, lastScanned: LAST_SCANNED }, null, 2);
+  return h(Modal, { onClose },
+    h("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 12 } },
+      h("h2", { style: { margin: 0, fontSize: 17, fontWeight: 500 } }, "Export tasks"),
+      h("button", { onClick: onClose, style: { background: "none", border: "none", cursor: "pointer" } }, h("i", { className: "ti ti-x", style: { fontSize: 20 } }))),
+    h("p", { style: { fontSize: 13, color: "#555", margin: "0 0 12px" } }, "Click the text area to select all, press Cmd+C, paste into TextEdit and save as tasks-backup.json"),
+    h("textarea", { readOnly: true, value: data, onClick: e => e.target.select(), style: { width: "100%", height: 200, fontSize: 11, fontFamily: "monospace", borderRadius: 8, border: "1px solid #ddd", background: "#f7f7f7", color: "#111", padding: 10, resize: "vertical" } }),
+    h("div", { style: { display: "flex", gap: 8, marginTop: 12, justifyContent: "flex-end" } },
+      h("button", { onClick: () => { navigator.clipboard.writeText(data).then(() => { setCopied(true); setTimeout(() => setCopied(false), 3000); }).catch(() => {}); }, style: { fontSize: 13, padding: "6px 14px", borderRadius: 8, cursor: "pointer", background: copied ? "#1D9E75" : "#f0f0f0", color: copied ? "#fff" : "#111", border: "1px solid #ddd" } }, copied ? "Copied!" : "Copy to clipboard"),
+      h("button", { onClick: onClose, style: { fontSize: 13, fontWeight: 600, background: "#111", color: "#fff", border: "none", borderRadius: 8, padding: "6px 16px", cursor: "pointer" } }, "Done")));
+}
+
+function HelpModal({ onClose }) {
+  return h(Modal, { onClose },
+    h("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 16 } },
+      h("h2", { style: { margin: 0, fontSize: 17, fontWeight: 500 } }, "How to use this tool"),
+      h("button", { onClick: onClose, style: { background: "none", border: "none", cursor: "pointer" } }, h("i", { className: "ti ti-x", style: { fontSize: 20 } }))),
+    h("p", { style: { fontSize: 13, fontWeight: 600, color: "#111", margin: "0 0 6px" } }, "Scanning for new tasks"),
+    h("div", { style: { background: "#f5f5f5", borderRadius: 8, padding: "10px 14px", marginBottom: 12, fontFamily: "monospace", fontSize: 12, lineHeight: 1.6, border: "0.5px solid #ddd" } }, "Scan my emails and Granola for new tasks since [date] and add them to the task manager"),
+    h("ol", { style: { margin: "0 0 16px", paddingLeft: 20, fontSize: 13, color: "#555", lineHeight: 1.8 } },
+      h("li", null, "Copy the Last scanned time from the banner at the top"),
+      h("li", null, "Go to Claude and paste it into the prompt above"),
+      h("li", null, "Claude generates a new tasks.html - open it in Safari"),
+      h("li", null, "Your deletions, completions and edits are always preserved automatically")),
+    h("p", { style: { fontSize: 13, fontWeight: 600, color: "#E24B4A", margin: "0 0 6px" } }, "If this Claude conversation is ever reset or deleted"),
+    h("div", { style: { background: "#f5f5f5", borderRadius: 8, padding: "10px 14px", marginBottom: 8, fontFamily: "monospace", fontSize: 11, lineHeight: 1.7, border: "0.5px solid #ddd", wordBreak: "break-word" } },
+      "I have a task manager tool built as a local HTML file (tasks.html) running in Safari. It was built in a previous Claude conversation. I need you to scan my emails and Granola for new tasks and add them to it. The tool uses localStorage for persistence and was last scanned on [paste Last Scanned date from banner]. Here is my exported task data: [paste your JSON]"),
+    h("p", { style: { fontSize: 12, color: "#888", margin: "0 0 20px", lineHeight: 1.6 } }, "Claude will read your tasks, scan your emails and Granola, and generate a new tasks.html with everything merged. Always keep a recent Export backup saved locally."),
+    h("div", { style: { display: "flex", justifyContent: "flex-end" } },
+      h("button", { onClick: onClose, style: { fontSize: 13, fontWeight: 600, background: "#111", color: "#fff", border: "none", borderRadius: 8, padding: "6px 16px", cursor: "pointer" } }, "Got it")));
+}
+
+function App() {
+  const [tasks, setTasks] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [fStatus, setFStatus] = useState("All");
+  const [fAccount, setFAccount] = useState("All");
+  const [fPriority, setFPriority] = useState("All");
+  const [sort, setSort] = useState("created_desc");
+  const [q, setQ] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const [form, setForm] = useState({ title: "", notes: "", priority: "Medium", due: "", created: "" });
+
+  useEffect(() => {
+    const t = initTasks();
+    setTasks(t);
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    ls.set("tasks_v3", tasks);
+  }, [tasks, loaded]);
+
+  const toggle = id => setTasks(prev => prev.map(t => t.id === id ? { ...t, done: !t.done } : t));
+  const del = id => {
+    setTasks(prev => {
+      const task = prev.find(t => t.id === id);
+      if (task) {
+        // Persist deleted title so it never comes back across file updates
+        const existing = ls.get("deleted_titles_v3") || [];
+        if (!existing.map(norm).includes(norm(task.title))) {
+          ls.set("deleted_titles_v3", [...existing, task.title]);
+        }
+      }
+      return prev.filter(t => t.id !== id);
+    });
+  };
+  const upd = (id, f) => setTasks(prev => prev.map(t => t.id === id ? { ...t, ...f } : t));
+
+  const submit = () => {
+    if (!form.title.trim()) return;
+    setTasks(prev => [{ id: Date.now(), done: false, ...form, source: "Manual", account: "Manual" }, ...prev]);
+    setForm({ title: "", notes: "", priority: "Medium", due: "", created: "" });
+    setShowForm(false);
+  };
+
+  const accts = ["All", "Granola", "Manual", ...ACCOUNTS.filter(a => tasks.some(t => t.account === a))];
+  const pOrd = { High: 0, Medium: 1, Low: 2 };
+  const sq = q.toLowerCase();
+
+  const filtered = tasks.filter(t => {
+    if (fStatus === "Active" && t.done) return false;
+    if (fStatus === "Completed" && !t.done) return false;
+    if (fAccount !== "All") {
+      if (fAccount === "Granola" && t.source !== "Granola") return false;
+      if (fAccount === "Manual" && t.source !== "Manual") return false;
+      if (fAccount !== "Granola" && fAccount !== "Manual" && t.account !== fAccount) return false;
+    }
+    if (fPriority !== "All" && t.priority !== fPriority) return false;
+    if (sq && !t.title.toLowerCase().includes(sq) && !(t.notes || "").toLowerCase().includes(sq)) return false;
+    return true;
+  }).sort((a, b) => {
+    if (sort === "created_desc") return (b.created || "").localeCompare(a.created || "");
+    if (sort === "created_asc") return (a.created || "").localeCompare(b.created || "");
+    if (sort === "priority") return (pOrd[a.priority] || 0) - (pOrd[b.priority] || 0);
+    if (sort === "due") return (a.due || "9999").localeCompare(b.due || "9999");
+    return 0;
+  });
+
+  const counts = { active: tasks.filter(t => !t.done).length, done: tasks.filter(t => t.done).length };
+
+  return h("div", null,
+    h("div", { style: { background: "#f0faf5", border: "0.5px solid #b8e8d0", borderRadius: 10, padding: "12px 16px", marginBottom: "1.25rem", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 } },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+        h("i", { className: "ti ti-scan", style: { fontSize: 16, color: "#1D9E75" } }),
+        h("span", { style: { fontSize: 13, color: "#444" } }, "Last scanned:"),
+        h("span", { style: { fontSize: 13, fontWeight: 600, color: "#111", fontFamily: "monospace" } }, LAST_SCANNED)),
+      h("span", { style: { fontSize: 11, color: "#888" } }, "Use this date in your next scan request")),
+
+    h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", flexWrap: "wrap", gap: 12 } },
+      h("div", null,
+        h("h1", { style: { margin: "0 0 4px", fontSize: 22, fontWeight: 500, color: "#111", letterSpacing: "-0.5px" } }, "My Tasks"),
+        h("p", { style: { margin: 0, fontSize: 12, color: "#777" } }, counts.active + " open - " + counts.done + " completed")),
+      h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+        h("button", { onClick: () => setShowForm(v => !v), style: { fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 6, padding: "7px 16px", background: showForm ? "#f0f0f0" : "#111", color: showForm ? "#111" : "#fff", border: "none", borderRadius: 8 } },
+          h("i", { className: "ti " + (showForm ? "ti-x" : "ti-plus"), style: { fontSize: 15 } }), showForm ? "Cancel" : "New task"),
+        h("button", { onClick: () => setShowExport(true), style: { fontSize: 13, display: "flex", alignItems: "center", gap: 6, padding: "7px 14px" } }, h("i", { className: "ti ti-download", style: { fontSize: 15 } }), " Export"),
+        h("button", { onClick: () => setShowHelp(true), style: { fontSize: 13, display: "flex", alignItems: "center", gap: 6, padding: "7px 14px" } }, h("i", { className: "ti ti-help", style: { fontSize: 15 } }), " Help"))),
+
+    h("div", { style: { position: "relative", marginBottom: "1rem" } },
+      h("i", { className: "ti ti-search", style: { position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", fontSize: 15, color: "#aaa" } }),
+      h("input", { placeholder: "Search tasks...", value: q, onChange: e => setQ(e.target.value), style: { width: "100%", paddingLeft: 36, paddingRight: q ? 36 : 12, fontSize: 14, borderRadius: 8, height: 38 } }),
+      q && h("button", { onClick: () => setQ(""), style: { position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "#aaa", fontSize: 16 } }, "x")),
+
+    showForm && h("div", { style: { background: "#f7f7f7", border: "0.5px solid #ddd", borderRadius: 10, padding: "18px", marginBottom: "1.25rem" } },
+      h("input", { placeholder: "Task title", value: form.title, onChange: e => setForm(f => ({ ...f, title: e.target.value })), onKeyDown: e => e.key === "Enter" && submit(), style: { width: "100%", marginBottom: 10, fontSize: 15, fontWeight: 500 }, autoFocus: true }),
+      h("input", { placeholder: "Notes (optional)", value: form.notes, onChange: e => setForm(f => ({ ...f, notes: e.target.value })), style: { width: "100%", marginBottom: 10, fontSize: 14 } }),
+      h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" } },
+        h("select", { value: form.priority, onChange: e => setForm(f => ({ ...f, priority: e.target.value })), style: { fontSize: 14 } }, PRIORITIES.map(p => h("option", { key: p }, p))),
+        h("label", { style: { fontSize: 13, color: "#555", display: "flex", alignItems: "center", gap: 6 } }, "Due ", h("input", { type: "date", value: form.due, onChange: e => setForm(f => ({ ...f, due: e.target.value })), style: { fontSize: 13 } })),
+        h("label", { style: { fontSize: 13, color: "#555", display: "flex", alignItems: "center", gap: 6 } }, "Source date ", h("input", { type: "date", value: form.created, onChange: e => setForm(f => ({ ...f, created: e.target.value })), style: { fontSize: 13 } })),
+        h("button", { onClick: submit, style: { fontSize: 14, fontWeight: 600, background: "#1D9E75", color: "#fff", border: "none", borderRadius: 8, padding: "7px 20px", cursor: "pointer" } }, "Add"))),
+
+    h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: "1.25rem", alignItems: "center" } },
+      STATUSES.map(s => h(Chip, { key: s, label: s, active: fStatus === s, onClick: () => setFStatus(s) })),
+      h("span", { style: { width: "0.5px", background: "#ddd", margin: "0 4px", alignSelf: "stretch" } }),
+      ["All", ...PRIORITIES].map(p => h(Chip, { key: p, label: p, active: fPriority === p, onClick: () => setFPriority(p) })),
+      h("span", { style: { width: "0.5px", background: "#ddd", margin: "0 4px", alignSelf: "stretch" } }),
+      h("select", { value: fAccount, onChange: e => setFAccount(e.target.value), style: { fontSize: 12, padding: "4px 10px", borderRadius: 6, border: "0.5px solid #ddd", background: fAccount !== "All" ? "#111" : "#f0f0f0", color: fAccount !== "All" ? "#fff" : "#555", cursor: "pointer" } },
+        accts.map(a => h("option", { key: a, value: a }, a === "All" ? "All accounts" : a))),
+      h("select", { value: sort, onChange: e => setSort(e.target.value), style: { fontSize: 12, padding: "4px 10px", borderRadius: 6, border: "0.5px solid #ddd", background: "#f0f0f0", color: "#555", cursor: "pointer" } },
+        h("option", { value: "created_desc" }, "Newest first"),
+        h("option", { value: "created_asc" }, "Oldest first"),
+        h("option", { value: "priority" }, "Priority"),
+        h("option", { value: "due" }, "Due date"))),
+
+    h("div", { style: { borderTop: "0.5px solid #e8e8e8" } },
+      filtered.length === 0
+        ? h("div", { style: { textAlign: "center", padding: "56px 0", color: "#bbb" } },
+            h("i", { className: "ti ti-circle-check", style: { fontSize: 36, display: "block", marginBottom: 12 } }),
+            h("p", { style: { margin: 0, fontSize: 15, fontWeight: 500 } }, tasks.length === 0 ? "No tasks yet." : "No tasks match your filters."))
+        : filtered.map(t => h(Row, { key: t.id, task: t, onToggle: toggle, onDelete: del, onUpdate: upd }))),
+
+    showExport && h(ExportModal, { tasks, onClose: () => setShowExport(false) }),
+    showHelp && h(HelpModal, { onClose: () => setShowHelp(false) })
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script>
+</body>
+</html>
